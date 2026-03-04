@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>27-Day Outlook (F10.7 & Kp)</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#f4f6f8; --card:#fff; --line:#e5e7eb; --text:#111827; --muted:#6b7280;
+      --shadow:0 2px 10px rgba(0,0,0,.06);
+    }
+    *{box-sizing:border-box}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);margin:0;padding:18px;color:var(--text)}
+    .wrap{max-width:1100px;margin:0 auto}
+
+    .top{display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+    .title{font-size:clamp(18px,3.2vw,28px);font-weight:950;margin:0;line-height:1.15}
+    .badge{font-size:12px;color:#374151;background:#eef2ff;padding:2px 10px;border-radius:999px;border:1px solid var(--line)}
+    .status{margin-top:6px;color:#4b5563;font-size:14px}
+
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    button{padding:10px 12px;border-radius:12px;border:1px solid #d1d5db;background:#fff;cursor:pointer}
+    button:hover{background:#f9fafb}
+
+    .grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:16px}
+    @media (max-width:1100px){ .grid{grid-template-columns:repeat(3,minmax(0,1fr));} }
+    @media (max-width:760px){  .grid{grid-template-columns:repeat(2,minmax(0,1fr));} }
+    @media (max-width:420px){  .grid{grid-template-columns:1fr;} }
+
+    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow);min-width:0}
+    .label{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px;font-weight:800;letter-spacing:.02em}
+    .dot{width:10px;height:10px;border-radius:999px;background:#9ca3af}
+    .val{margin-top:8px;font-size:clamp(22px,3.2vw,30px);font-weight:950;line-height:1.05}
+    .sub{margin-top:6px;color:var(--muted);font-size:13px}
+
+    .list{
+      margin-top:10px;color:#374151;font-size:12px;line-height:1.45;
+      max-height:86px; overflow:auto; border-top:1px dashed var(--line); padding-top:8px;
+      word-break:break-word;
+    }
+
+    .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px;box-shadow:var(--shadow)}
+    .panelHead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-bottom:8px}
+    .panelTitle{font-weight:950}
+
+    .chartWrap{width:100%; overflow:hidden}
+    canvas{max-width:100% !important; height:auto !important;}
+    .err{color:#b91c1c;white-space:pre-wrap;margin-top:10px}
+  </style>
+</head>
+
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="row">
+        <h1 class="title">27-Day Outlook of 10.7 cm Radio Flux and Geomagnetic Indices</h1>
+        <span class="badge">v2.5</span>
+      </div>
+      <div class="status" id="status">Status: Connecting to NOAA-SWPC | Last Sync: --</div>
+    </div>
+    <div class="row">
+      <button id="btnReload">รีเฟรชตอนนี้</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="label"><span class="dot" style="background:#22c55e"></span> CURRENT FLUX</div>
+      <div class="val" id="currentFlux">--</div>
+      <div class="sub">F10.7 (sfu)</div>
+    </div>
+
+    <div class="card">
+      <div class="label"><span class="dot" style="background:#a855f7"></span> 27-DAY PEAK</div>
+      <div class="val" id="peakFlux">--</div>
+      <div class="sub" id="peakWhen">--</div>
+    </div>
+
+    <div class="card">
+      <div class="label"><span class="dot" style="background:#3b82f6"></span> TREND (F10.7)</div>
+      <div class="val" id="trendFlux">--</div>
+      <div class="sub" id="trendNote">--</div>
+    </div>
+
+    <div class="card">
+      <div class="label"><span class="dot" style="background:#f59e0b"></span> CURRENT Kp (Largest)</div>
+      <div class="val" id="currentKp">--</div>
+      <div class="sub">Largest Kp</div>
+    </div>
+
+    <div class="card">
+      <div class="label"><span class="dot" style="background:#10b981"></span> LOW DAYS (F10.7 &lt; 150)</div>
+      <div class="val" id="lowCount">--</div>
+      <div class="sub">รวมวัน + DOY (ปี 2026)</div>
+      <div class="list" id="lowList">--</div>
+    </div>
+
+    <div class="card">
+      <div class="label"><span class="dot" style="background:#ef4444"></span> HIGH DAYS (F10.7 ≥ 150)</div>
+      <div class="val" id="highCount">--</div>
+      <div class="sub">รวมวัน + DOY (ปี 2026)</div>
+      <div class="list" id="highList">--</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panelHead">
+      <div class="panelTitle">📈 F10.7 (10.7 cm Radio Flux) — Threshold 150</div>
+      <div class="status" style="margin:0" id="issued">Issued: --</div>
+    </div>
+    <div class="chartWrap">
+      <canvas id="chartF107" height="130"></canvas>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panelHead">
+      <div class="panelTitle">📉 Largest Kp Index (27-day)</div>
+      <div class="status" style="margin:0">Kp scale: 1–9</div>
+    </div>
+    <div class="chartWrap">
+      <canvas id="chartKp" height="130"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+  const DATA_URL = "https://services.swpc.noaa.gov/text/27-day-outlook.txt";
+  const REFRESH_MS = 5 * 60 * 1000;
+  const THRESHOLD = 150;
+
+  let chartF107, chartKp;
+
+  function monthToNum(mon){
+    const m={Jan:"01",Feb:"02",Mar:"03",Apr:"04",May:"05",Jun:"06",Jul:"07",Aug:"08",Sep:"09",Oct:"10",Nov:"11",Dec:"12"};
+    return m[mon] || null;
+  }
+  function pad3(n){ return String(n).padStart(3,"0"); }
+
+  function doyFromISO(iso){
+    const d = new Date(iso + "T00:00:00Z");
+    const year = d.getUTCFullYear();
+    const start = new Date(Date.UTC(year,0,1));
+    const doy = Math.floor((d - start)/86400000) + 1;
+    return { year, doy };
+  }
+
+  function fmtThaiTimeNow(){
+    return new Intl.DateTimeFormat("th-TH", {
+      timeZone:"Asia/Bangkok",
+      year:"numeric",month:"2-digit",day:"2-digit",
+      hour:"2-digit",minute:"2-digit",
+      hour12:false
+    }).format(new Date());
+  }
+
+  function parseOutlook(raw){
+    const tokens = raw.replace(/\r/g," ").replace(/\n/g," ").split(/\s+/).filter(Boolean);
+    const points=[];
+    for(let i=0;i<tokens.length-5;i++){
+      const y=tokens[i], mon=tokens[i+1], d=tokens[i+2], f=tokens[i+3], a=tokens[i+4], kp=tokens[i+5];
+      if(/^\d{4}$/.test(y) && monthToNum(mon) && /^\d{1,2}$/.test(d) && /^\d+(\.\d+)?$/.test(f)){
+        const dd=String(d).padStart(2,"0");
+        const iso=`${y}-${monthToNum(mon)}-${dd}`;
+        const {year, doy} = doyFromISO(iso);
+        points.push({
+          iso, year, doy,
+          label:`DOY ${pad3(doy)}`,
+          f107:Number(f),
+          aIndex: /^\d+(\.\d+)?$/.test(a) ? Number(a) : null,
+          kp: /^\d+(\.\d+)?$/.test(kp) ? Number(kp) : null
+        });
+        i+=5;
+      }
+    }
+    const seen=new Set(), uniq=[];
+    for(const p of points){
+      if(!seen.has(p.iso)){seen.add(p.iso); uniq.push(p);}
+    }
+    const issuedLine = (raw.match(/:Issued:\s*([^\n#]+)/) || [null,null])[1];
+    return { points: uniq, issued: issuedLine ? issuedLine.trim() : null };
+  }
+
+  function calcTrend(vals){
+    if(vals.length < 3) return {trend:"STABLE", note:"insufficient data"};
+    const a=vals[0], b=vals[1], c=vals[2];
+    const slope = ((b-a) + (c-b))/2;
+    if(slope > 1) return {trend:"RISING", note:`+${slope.toFixed(1)} sfu/day (approx)`};
+    if(slope < -1) return {trend:"FALLING", note:`${slope.toFixed(1)} sfu/day (approx)`};
+    return {trend:"STABLE", note:`~${slope.toFixed(1)} sfu/day (approx)`};
+  }
+
+  function summarizeLowHigh(points){
+    const y2026 = points.filter(p => p.year === 2026);
+    const low = y2026.filter(p => p.f107 < THRESHOLD);
+    const high = y2026.filter(p => p.f107 >= THRESHOLD);
+    return {
+      lowCount: low.length,
+      highCount: high.length,
+      lowList: low.length ? `DOY: ${low.map(p=>pad3(p.doy)).join(", ")}` : "ไม่มี (ในช่วง 27 วันของปี 2026)",
+      highList: high.length ? `DOY: ${high.map(p=>pad3(p.doy)).join(", ")}` : "ไม่มี (ในช่วง 27 วันของปี 2026)"
+    };
+  }
+
+  // ✅ F10.7 Y-axis: แสดงเฉพาะ 100/150/200
+  function f107TickLabel(value){
+    const v = Number(value);
+    if (v === 100 || v === 150 || v === 200) return String(v);
+    return "";
+  }
+
+  async function refresh(){
+    document.getElementById("err").textContent = "";
+
+    try{
+      const res = await fetch(DATA_URL, { cache:"no-store" });
+      if(!res.ok) throw new Error(`HTTP ${res.status}`);
+      const raw = await res.text();
+
+      const { points, issued } = parseOutlook(raw);
+      if(!points.length) throw new Error("ไม่พบตารางข้อมูล (รูปแบบไฟล์อาจเปลี่ยน)");
+
+      const currentF = points[0].f107;
+      const currentKp = points[0].kp;
+
+      let peak=-Infinity, peakDoy=null, peakYear=null;
+      for(const p of points){
+        if(p.f107 > peak){ peak=p.f107; peakDoy=p.doy; peakYear=p.year; }
+      }
+
+      const {trend, note} = calcTrend(points.map(p=>p.f107));
+      const lh = summarizeLowHigh(points);
+
+      document.getElementById("currentFlux").innerHTML = `${currentF.toFixed(1)} <small style="font-size:14px;color:var(--muted)">sfu</small>`;
+      document.getElementById("peakFlux").innerHTML = `${peak.toFixed(1)} <small style="font-size:14px;color:var(--muted)">sfu</small>`;
+      document.getElementById("peakWhen").textContent =
+        (peakYear === 2026) ? `Peak at DOY ${pad3(peakDoy)} (2026)` : `Peak at DOY ${pad3(peakDoy)} (${peakYear})`;
+
+      document.getElementById("trendFlux").textContent = trend;
+      document.getElementById("trendNote").textContent = note;
+
+      document.getElementById("currentKp").innerHTML =
+        (currentKp==null) ? `--` : `${currentKp.toFixed(1)} <small style="font-size:14px;color:var(--muted)">Kp</small>`;
+
+      document.getElementById("lowCount").textContent = `${lh.lowCount} วัน`;
+      document.getElementById("highCount").textContent = `${lh.highCount} วัน`;
+      document.getElementById("lowList").textContent = lh.lowList;
+      document.getElementById("highList").textContent = lh.highList;
+
+      document.getElementById("issued").textContent = `Issued: ${issued || "N/A"}`;
+      document.getElementById("status").textContent =
+        `Status: Connected to NOAA-SWPC | Last Sync (Thai): ${fmtThaiTimeNow()} (UTC+7)`;
+
+      const labels = points.map(p => (p.year === 2026 ? `DOY ${pad3(p.doy)}` : p.label));
+
+      // --- Chart 1: F10.7 + Threshold 150 ---
+      const f107 = points.map(p => p.f107);
+      const thresholdLine = new Array(f107.length).fill(THRESHOLD);
+
+      const ctx1 = document.getElementById("chartF107");
+      if(chartF107) chartF107.destroy();
+      chartF107 = new Chart(ctx1, {
+        type:"line",
+        data:{
+          labels,
+          datasets:[
+            { label:"F10.7 (sfu)", data:f107, tension:0.25, pointRadius:2 },
+            { label:`Threshold ${THRESHOLD}`, data:thresholdLine, borderDash:[6,6], pointRadius:0, borderWidth:2 }
+          ]
+        },
+        options:{
+          responsive:true,
+          maintainAspectRatio:false,
+          plugins:{
+            tooltip:{
+              callbacks:{
+                title:(items)=> {
+                  const p = points[items[0].dataIndex];
+                  return `DOY ${pad3(p.doy)} (${p.year}) | ${p.iso}`;
+                },
+                afterBody:(items)=>{
+                  const p = points[items[0].dataIndex];
+                  const extra=[];
+                  if(p.kp!=null) extra.push(`Largest Kp: ${p.kp}`);
+                  if(p.aIndex!=null) extra.push(`Planetary A: ${p.aIndex}`);
+                  extra.push(p.f107 < THRESHOLD ? `Class: LOW (<${THRESHOLD})` : `Class: HIGH (≥${THRESHOLD})`);
+                  return extra;
+                }
+              }
+            }
+          },
+          scales:{
+            y:{
+              min:100,
+              max:200,
+              title:{display:true,text:"sfu"},
+              ticks:{ stepSize:50, callback:f107TickLabel },
+              grid:{
+                color:(ctx)=> (ctx.tick && Number(ctx.tick.value)===THRESHOLD) ? "rgba(239,68,68,.55)" : "rgba(17,24,39,.08)",
+                lineWidth:(ctx)=> (ctx.tick && Number(ctx.tick.value)===THRESHOLD) ? 2 : 1
+              }
+            },
+            x:{ title:{display:true,text:"DOY (2026)"} }
+          }
+        }
+      });
+
+      // --- Chart 2: Largest Kp (1..9) ---
+      const kp = points.map(p => p.kp ?? null);
+
+      const ctx2 = document.getElementById("chartKp");
+      if(chartKp) chartKp.destroy();
+      chartKp = new Chart(ctx2, {
+        type:"line",
+        data:{
+          labels,
+          datasets:[
+            { label:"Largest Kp", data:kp, tension:0.25, pointRadius:2 }
+          ]
+        },
+        options:{
+          responsive:true,
+          maintainAspectRatio:false,
+          plugins:{
+            tooltip:{
+              callbacks:{
+                title:(items)=> {
+                  const p = points[items[0].dataIndex];
+                  return `DOY ${pad3(p.doy)} (${p.year}) | ${p.iso}`;
+                },
+                afterBody:(items)=>{
+                  const p = points[items[0].dataIndex];
+                  const extra=[];
+                  if(p.f107!=null) extra.push(`F10.7: ${p.f107} sfu`);
+                  if(p.aIndex!=null) extra.push(`Planetary A: ${p.aIndex}`);
+                  return extra;
+                }
+              }
+            }
+          },
+          scales:{
+            y:{
+              min:1,
+              max:9,
+              title:{display:true,text:"Kp"},
+              ticks:{ stepSize:1 }   // ✅ 1 2 3 4 5 6 7 8 9
+            },
+            x:{ title:{display:true,text:"DOY (2026)"} }
+          }
+        }
+      });
+
+    }catch(e){
+      document.getElementById("err").textContent = "Error: " + e.message;
+      document.getElementById("status").textContent = "Status: ERROR (cannot fetch NOAA data)";
+    }
+  }
+
+  document.getElementById("btnReload").addEventListener("click", refresh);
+  refresh();
+  setInterval(refresh, REFRESH_MS);
+</script>
+</body>
+</html>
